@@ -30,7 +30,10 @@ function parseCSVLine(line: string): string[] {
 }
 
 function parseCSV(text: string): Record<string, string>[] {
-  const lines = text.split('\n').filter(l => l.trim());
+  // Split on both LF and CRLF — Google Sheets' published CSV uses CRLF,
+  // which would otherwise leave a stray \r on every last field (including
+  // the header "Points", so the row object would have "Points\r" as key).
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
   if (lines.length === 0) return [];
   const headers = parseCSVLine(lines[0]);
   return lines.slice(1).map(line => {
@@ -56,12 +59,15 @@ export function normalizeName(name: string): string {
 }
 
 // --- Loader -----------------------------------------------------------------
-// Fetches the unified CSV, groups rows by (normName, gender), and derives
-// the leaderboard-summary fields per athlete. To swap in live Google Sheets
-// data: publish the Unified tab as CSV (File → Share → Publish to web →
-// Unified tab → CSV format), then change UNIFIED_URL to that public URL.
+// Fetches the unified CSV from the published Google Sheets tab, groups rows
+// by (normName, gender), and derives the leaderboard-summary fields per
+// athlete. The URL points at the "Unified" tab of the USFA sheet, published
+// via File → Share → Publish to web → Unified tab → CSV. With "Automatically
+// republish when changes are made" enabled, every scrape that writes to the
+// sheet propagates to the live leaderboard within Google's caching window
+// (typically a few minutes — no redeploy needed).
 
-const UNIFIED_URL = `${import.meta.env.BASE_URL}data/unified.csv`;
+const UNIFIED_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTQONp-hXBGOK3ztV8qX1SKQRFwwQ_hMYv82X-2Tk0C8ODaKB1rH1P4iHToMQqs-JB9MOdUo-MUlN9n/pub?gid=2131394074&single=true&output=csv';
 
 export async function loadAthletes(): Promise<Athlete[]> {
   const res = await fetch(UNIFIED_URL);
